@@ -4,9 +4,13 @@ import type { BasePayload, PayloadHandler } from 'payload'
 import type { CustomTranslationsKeys, CustomTranslationsObject } from '../i18n/types.js'
 import type { PayloadTOTPConfig, UserWithTotp } from '../types.js'
 
+import jwt from 'jsonwebtoken'
+
 import { setCookie } from '../setCookie.js'
+import { setTokenCookie } from '../setTokenCookie.js'
 import { getTotpSecret } from '../utilities/getTotpSecret.js'
 import { createTOTP, isValidToken } from '../utilities/totpUtils.js'
+import { cookies } from 'next/headers.js'
 
 export function verifyToken(pluginOptions: PayloadTOTPConfig) {
 	const handler: PayloadHandler = async (req) => {
@@ -51,16 +55,44 @@ export function verifyToken(pluginOptions: PayloadTOTPConfig) {
 			return Response.json({ message: i18n.t('totpPlugin:setup:incorrectCode'), ok: false })
 		}
 
-		const collection = payload.collections[pluginOptions.collection]
+		const cookieStore = await cookies()
+		const token = cookieStore.get(`${payload.config.cookiePrefix}-token`)?.value as string
 
-		await setCookie({
-			authConfig: collection.config.auth,
-			cookiePrefix: payload.config.cookiePrefix,
-			secret: payload.secret,
-			user,
-		})
+		if (!token) {
+			return Response.json({ message: i18n.t('error:unauthorized'), ok: false })
+		}
 
-		return Response.json({ ok: true })
+		try {
+			const jwtPayload = jwt.verify(token, payload.secret, { complete: true })
+
+			const newToken = jwt.sign(
+				{
+					...(jwtPayload.payload as {}),
+					verify2fa: true,
+				},
+				payload.secret,
+				{ header: jwtPayload.header },
+			)
+
+			const collection = payload.collections[pluginOptions.collection]
+
+			// Set cookie
+			const cookieName = await setTokenCookie({
+				authConfig: collection.config.auth,
+				cookiePrefix: payload.config.cookiePrefix,
+				token: newToken,
+			})
+
+			// Set new token to `x-vacaypick-token` header
+			const headers = new Headers()
+			headers.set(`x-${cookieName}`, newToken)
+
+			return Response.json({ ok: true }, { headers })
+
+			// eslint-disable-next-line @typescript-eslint/no-unused-vars
+		} catch (err) {
+			return Response.json({ message: i18n.t('error:unauthorized'), ok: false })
+		}
 	}
 
 	return handler

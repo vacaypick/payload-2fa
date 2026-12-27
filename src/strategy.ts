@@ -1,7 +1,7 @@
 import type { AuthStrategy } from 'payload'
 
 import jwt from 'jsonwebtoken'
-import { cookies } from 'next/headers.js'
+import { cookies, headers } from 'next/headers.js'
 
 import { getTotpSecret } from './utilities/getTotpSecret.js'
 import { resolvePluginOptions } from './utilities/totpUtils.js'
@@ -10,9 +10,18 @@ export const strategy: AuthStrategy = {
 	name: 'totp',
 	authenticate: async (args) => {
 		const { payload } = args
-		const cookieStore = await cookies()
-		const token = cookieStore.get(`${payload.config.cookiePrefix}-totp`)
 
+		// Extract token from cookie
+		const cookieStore = await cookies()
+		let token = cookieStore.get(`${payload.config.cookiePrefix}-token`)?.value
+
+		// Extract token from `authorization` header if not found in cookie
+		if (!token) {
+			const headerStore = await headers()
+			token = headerStore.get('authorization')?.trim()?.split(' ')?.reverse()?.[0]
+		}
+
+		// Base case, no token found in neither cookie nor `authorization` header
 		if (!token) {
 			return {
 				user: null,
@@ -20,16 +29,16 @@ export const strategy: AuthStrategy = {
 		}
 
 		let userId: string
-		let originalStrategyName: string
+		let verify2fa: boolean | undefined
 
 		try {
-			const result = jwt.verify(token.value, payload.secret) as {
-				originalStrategy: string
-				userId: string
+			const result = jwt.verify(token, payload.secret) as {
+				id: string
+				verify2fa?: boolean
 			}
 
-			userId = result.userId
-			originalStrategyName = result.originalStrategy
+			userId = result.id
+			verify2fa = result.verify2fa === true
 			// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		} catch (err) {
 			// TODO: Log it
@@ -38,8 +47,15 @@ export const strategy: AuthStrategy = {
 			}
 		}
 
+		// Base case, not yet 2FA verified
+		if (!verify2fa) {
+			return {
+				user: null,
+			}
+		}
+
 		const originalStrategy = payload.authStrategies.find(
-			(strategy) => strategy.name === originalStrategyName,
+			(strategy) => strategy.name === 'local-jwt',
 		)
 
 		if (!originalStrategy) {
