@@ -4,7 +4,6 @@ import type { BasePayload, PayloadHandler } from 'payload'
 import type { CustomTranslationsKeys, CustomTranslationsObject } from '../i18n/types.js'
 import type { PayloadTOTPConfig, UserWithTotp } from '../types.js'
 
-import { setCookie } from '../setCookie.js'
 import { createTOTP, isValidToken } from '../utilities/totpUtils.js'
 
 export function setSecret(pluginOptions: PayloadTOTPConfig) {
@@ -58,15 +57,6 @@ export function setSecret(pluginOptions: PayloadTOTPConfig) {
 			overrideAccess: true,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		} as any) // TODO: Report this to Payload
-
-		const collection = payload.collections[pluginOptions.collection]
-
-		await setCookie({
-			authConfig: collection.config.auth,
-			cookiePrefix: payload.config.cookiePrefix,
-			secret: payload.secret,
-			user,
-		})
 
 		return Response.json({ ok: true })
 	}
