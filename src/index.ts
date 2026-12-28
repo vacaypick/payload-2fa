@@ -45,7 +45,7 @@ const payloadTotp =
 								},
 							},
 							exact: true,
-							path: 'setup-totp',
+							path: 'setup-totp' as any,
 							sensitive: false,
 							strict: true,
 						},
@@ -69,7 +69,7 @@ const payloadTotp =
 								},
 							},
 							exact: true,
-							path: 'verify-totp',
+							path: 'verify-totp' as any,
 							sensitive: false,
 							strict: true,
 						},
@@ -331,8 +331,8 @@ const payloadTotp =
 							readDrafts:
 								pluginOptions.disableAccessWrapper ||
 								global.custom?.totp?.disableAccessWrapper?.readDrafts
-									? global.access?.readDrafts
-									: totpAccess(global.access?.readDrafts),
+									? (global.access as any)?.readDrafts
+									: totpAccess((global.access as any)?.readDrafts),
 							readVersions:
 								pluginOptions.disableAccessWrapper ||
 								global.custom?.totp?.disableAccessWrapper?.readVersions

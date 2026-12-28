@@ -1,5 +1,5 @@
 import type { TOTP } from 'otpauth'
-import type { Access, CheckboxField, CollectionSlug, User } from 'payload'
+import type { Access, CheckboxField, CollectionSlug, PayloadRequest, TypedUser } from 'payload'
 
 export type PayloadTOTPConfig = {
 	adminManageAccess?: Access
@@ -12,9 +12,14 @@ export type PayloadTOTPConfig = {
 		access?: CheckboxField['access']
 		enabled?: boolean
 	}
+
+	afterTotpValidate?: (
+		accessToken: string,
+		req: PayloadRequest,
+	) => Promise<{ [key: string]: any } | undefined>
 }
 
 export type UserWithTotp = {
 	forceTotp: boolean
 	hasTotp: boolean
-} & User
+} & TypedUser

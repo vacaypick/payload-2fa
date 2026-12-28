@@ -65,9 +65,9 @@ export function verifyToken(pluginOptions: PayloadTOTPConfig) {
 		try {
 			const jwtPayload = jwt.verify(token, payload.secret, { complete: true })
 
-			const newToken = jwt.sign(
+			const accessToken = jwt.sign(
 				{
-					...(jwtPayload.payload as {}),
+					...(jwtPayload.payload as jwt.JwtPayload),
 					verify2fa: true,
 				},
 				payload.secret,
@@ -77,17 +77,24 @@ export function verifyToken(pluginOptions: PayloadTOTPConfig) {
 			const collection = payload.collections[pluginOptions.collection]
 
 			// Set cookie
-			const cookieName = await setTokenCookie({
+			await setTokenCookie({
 				authConfig: collection.config.auth,
 				cookiePrefix: payload.config.cookiePrefix,
-				token: newToken,
+				token: accessToken,
 			})
 
-			// Set new token to `x-vacaypick-token` header
-			const headers = new Headers()
-			headers.set(`x-${cookieName}`, newToken)
+			const extended = pluginOptions.afterTotpValidate
+				? await pluginOptions.afterTotpValidate(accessToken, req)
+				: undefined
 
-			return Response.json({ ok: true }, { headers })
+			return Response.json({
+				ok: true,
+				data: {
+					accessToken,
+					expiration: (jwtPayload.payload as jwt.JwtPayload).exp,
+					...(extended ?? {}),
+				},
+			})
 
 			// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		} catch (err) {
