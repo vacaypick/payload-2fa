@@ -68,7 +68,7 @@ export function verifyToken(pluginOptions: PayloadTOTPConfig) {
 			const accessToken = jwt.sign(
 				{
 					...(jwtPayload.payload as jwt.JwtPayload),
-					verify2fa: true,
+					is2FAVerified: true,
 				},
 				payload.secret,
 				{ header: jwtPayload.header },

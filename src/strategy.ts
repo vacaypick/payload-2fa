@@ -29,16 +29,16 @@ export const strategy: AuthStrategy = {
 		}
 
 		let userId: string
-		let verify2fa: boolean | undefined
+		let is2FAVerified: boolean | undefined
 
 		try {
 			const result = jwt.verify(token, payload.secret) as {
 				id: string
-				verify2fa?: boolean
+				is2FAVerified?: boolean
 			}
 
 			userId = result.id
-			verify2fa = result.verify2fa === true
+			is2FAVerified = result.is2FAVerified === true
 			// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		} catch (err) {
 			// TODO: Log it
@@ -48,7 +48,7 @@ export const strategy: AuthStrategy = {
 		}
 
 		// Base case, not yet 2FA verified
-		if (!verify2fa) {
+		if (!is2FAVerified) {
 			return {
 				user: null,
 			}
